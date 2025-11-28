@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>可愛九九乘法大冒險</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel for compiling JSX in browser -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            touch-action: manipulation; /* 改善觸控反應 */
+        }
+        /* 防止雙擊縮放 */
+        button {
+            touch-action: manipulation;
+        }
+    </style>
+</head>
+<body class="bg-blue-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Icons (Inline SVGs to ensure no dependency issues) ---
+        const IconStar = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        );
+        const IconRotateCcw = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        );
+        const IconTrophy = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        );
+        const IconHome = ({ className }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        );
+
+        const MultiplicationGame = () => {
+            const [gameState, setGameState] = useState('menu'); // menu, playing, feedback, finished
+            const [gameMode, setGameMode] = useState(null); // 'random' or number (1-9)
+            const [questions, setQuestions] = useState([]);
+            const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+            const [inputValue, setInputValue] = useState('');
+            const [score, setScore] = useState(0);
+            const [history, setHistory] = useState([]); 
+            const [feedbackMsg, setFeedbackMsg] = useState('');
+            const [mascotExpression, setMascotExpression] = useState('happy');
+            const [totalQuestions, setTotalQuestions] = useState(30); // 題數狀態, 預設 30 題
+
+            const mascots = {
+                happy: '🐰',
+                thinking: '🤔',
+                celebrate: '🎉',
+                sad: '🥺',
+                start: '🐻'
+            };
+
+            const encouragingWords = [
+                "太棒了！", "好厲害！", "繼續加油！", "你是數學小天才！", "答對了！"
+            ];
+
+            const startGame = (mode) => {
+                const newQuestions = [];
+                // 使用選擇的題數
+                const totalQuestionsCount = totalQuestions; 
+                setGameMode(mode);
+
+                for (let i = 0; i < totalQuestionsCount; i++) {
+                    let num1, num2;
+                    let isSameAsPrevious;
+
+                    do {
+                        // 1. 根據模式生成數字
+                        if (mode === 'random') {
+                            num1 = Math.floor(Math.random() * 9) + 1;
+                            num2 = Math.floor(Math.random() * 9) + 1;
+                        } else {
+                            num1 = parseInt(mode);
+                            num2 = Math.floor(Math.random() * 9) + 1;
+                        }
+
+                        isSameAsPrevious = false;
+                        
+                        // 2. 檢查是否與前一題算式完全相同
+                        if (i > 0) {
+                            const prevQ = newQuestions[i - 1];
+                            if (num1 === prevQ.num1 && num2 === prevQ.num2) {
+                                isSameAsPrevious = true;
+                            }
+                        }
+                    } while (isSameAsPrevious);
+
+                    newQuestions.push({ num1, num2 });
+                }
+
+                setQuestions(newQuestions);
+                setCurrentQuestionIndex(0);
+                setScore(0);
+                setHistory([]);
+                setInputValue('');
+                setGameState('playing');
+                setMascotExpression('thinking');
+            };
+
+            const handleKeypadClick = (num) => {
+                if (inputValue.length < 3) {
+                setInputValue(prev => prev + num);
+                }
+            };
+
+            const handleBackspace = () => {
+                setInputValue(prev => prev.slice(0, -1));
+            };
+
+            const handleSubmit = () => {
+                if (inputValue === '') return;
+
+                const currentQ = questions[currentQuestionIndex];
+                const correctAnswer = currentQ.num1 * currentQ.num2;
+                const userAnswer = parseInt(inputValue);
+                const isCorrect = userAnswer === correctAnswer;
+
+                const newHistoryEntry = {
+                    ...currentQ,
+                    userAnswer,
+                    isCorrect,
+                    correctAnswer
+                };
+                setHistory([...history, newHistoryEntry]);
+
+                if (isCorrect) {
+                    setScore(prev => prev + 1);
+                    setMascotExpression('celebrate');
+                    setFeedbackMsg(encouragingWords[Math.floor(Math.random() * encouragingWords.length)]);
+                } else {
+                    setMascotExpression('sad');
+                    setFeedbackMsg(`哎呀！答案是 ${correctAnswer} 喔`);
+                }
+
+                setGameState('feedback');
+                setTimeout(() => {
+                // 使用 questions.length 來判斷是否結束
+                if (currentQuestionIndex < questions.length - 1) {
+                    setCurrentQuestionIndex(prev => prev + 1);
+                    setInputValue('');
+                    setGameState('playing');
+                    setMascotExpression('thinking');
+                    setFeedbackMsg('');
+                } else {
+                    setGameState('finished');
+                    setMascotExpression('happy');
+                }
+                }, 1200);
+            };
+
+            const goToMenu = () => {
+                setGameState('menu');
+                setInputValue('');
+                setFeedbackMsg('');
+                setMascotExpression('happy');
+            };
+
+            // MENU SCREEN
+            if (gameState === 'menu') {
+                return (
+                <div className="min-h-screen bg-pink-50 flex items-center justify-center p-4">
+                    <div className="bg-white max-w-md w-full rounded-3xl shadow-2xl overflow-hidden border-4 border-pink-200">
+                    <div className="bg-pink-400 p-6 text-center">
+                        <h1 className="text-3xl font-black text-white mb-2 drop-shadow-md">九九乘法<br/>大冒險</h1>
+                        <div className="text-6xl animate-bounce mt-4">{mascotExpression === 'happy' ? mascots.start : mascots.happy}</div>
+                    </div>
+                    
+                    <div className="p-6 space-y-6">
+                        <div className="text-center text-gray-600 font-bold text-lg mb-4">
+                        準備好挑戰了嗎？<br/>先選擇題數和模式！
+                        </div>
+                        
+                        {/* 新增：題數選擇 */}
+                        <div className="space-y-2">
+                            <h3 className="text-md font-bold text-gray-700">選擇題數：</h3>
+                            <div className="grid grid-cols-2 gap-3">
+                                {[20, 30].map(count => (
+                                    <button
+                                        key={count}
+                                        onClick={() => setTotalQuestions(count)}
+                                        className={`py-3 rounded-2xl font-bold text-xl transition shadow-lg transform active:scale-98 ${
+                                            totalQuestions === count 
+                                                ? 'bg-pink-500 text-white border-b-4 border-pink-700' 
+                                                : 'bg-gray-100 text-gray-600 border-b-2 border-gray-300 hover:bg-gray-200'
+                                        }`}
+                                    >
+                                        {count} 題
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <h3 className="text-md font-bold text-gray-700 pt-2">選擇模式 (共 {totalQuestions} 題)：</h3>
+
+                        <button 
+                        onClick={() => startGame('random')}
+                        className="w-full bg-gradient-to-r from-purple-400 to-pink-500 text-white py-4 rounded-2xl text-xl font-bold shadow-lg transform transition active:scale-95 flex items-center justify-center gap-2"
+                        >
+                        <IconStar className="w-6 h-6 fill-yellow-300 text-yellow-300" />
+                        隨機大亂鬥
+                        </button>
+
+                        <div className="grid grid-cols-3 gap-3">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
+                            <button
+                            key={num}
+                            onClick={() => startGame(num)}
+                            className="bg-blue-100 text-blue-600 py-3 rounded-xl font-bold text-lg active:bg-blue-300 transition shadow-sm border-b-4 border-blue-200 active:border-b-0 active:translate-y-1"
+                            >
+                            練 {num}
+                            </button>
+                        ))}
+                        </div>
+                    </div>
+                    </div>
+                </div>
+                );
+            }
+
+            // GAME & FEEDBACK SCREEN
+            if (gameState === 'playing' || gameState === 'feedback') {
+                const currentQ = questions[currentQuestionIndex];
+                // 使用實際的題數來計算進度條
+                const totalCount = questions.length;
+                const progress = ((currentQuestionIndex) / totalCount) * 100;
+
+                return (
+                <div className="min-h-screen bg-blue-50 flex items-center justify-center p-4 select-none">
+                    <div className="bg-white max-w-md w-full rounded-3xl shadow-2xl overflow-hidden border-4 border-blue-200 relative min-h-[600px] flex flex-col">
+                    
+                    <div className="bg-white p-3 flex justify-between items-center border-b border-gray-100 shrink-0">
+                        {/* Left: Score */}
+                        <div className="flex items-center gap-2 text-pink-500 font-bold bg-pink-50 px-3 py-1 rounded-full text-sm">
+                            <IconStar className="w-4 h-4 fill-pink-500" />
+                            <span>{score} 分</span>
+                        </div>
+
+                        {/* Center: Question Count */}
+                        <div className="text-gray-400 font-medium text-sm">
+                            第 {currentQuestionIndex + 1} / {totalCount} 題
+                        </div>
+
+                        {/* Right: Home Button / Abandon Game */}
+                        <button
+                            onClick={goToMenu}
+                            className="bg-gray-100 text-gray-500 p-2 rounded-full hover:bg-gray-200 transition active:scale-95 shadow-sm"
+                            title="放棄遊戲並回首頁"
+                        >
+                            <IconHome className="w-5 h-5" />
+                        </button>
+                    </div>
+
+                    <div className="h-2 bg-gray-100 w-full shrink-0">
+                        <div 
+                        className="h-full bg-green-400 transition-all duration-300 ease-out"
+                        style={{ width: `${progress}%` }}
+                        ></div>
+                    </div>
+
+                    <div className="p-6 flex flex-col items-center grow justify-center">
+                        
+                        <div className="text-7xl mb-6 transition-all duration-300 transform scale-100">
+                        {mascots[mascotExpression]}
+                        </div>
+
+                        <div className="flex items-center justify-center gap-2 text-5xl font-black text-gray-700 mb-8 bg-blue-50 py-6 px-4 rounded-2xl w-full shadow-inner">
+                        <span className="text-blue-500">{currentQ.num1}</span>
+                        <span className="text-gray-400 text-3xl">×</span>
+                        <span className="text-purple-500">{currentQ.num2}</span>
+                        <span className="text-gray-400 text-3xl">=</span>
+                        <div className={`min-w-[70px] h-[60px] border-b-4 ${gameState === 'feedback' ? (history[history.length-1]?.isCorrect ? 'border-green-400 text-green-500' : 'border-red-400 text-red-500') : 'border-gray-300'} flex items-center justify-center`}>
+                            {gameState === 'feedback' ? history[history.length-1].userAnswer : inputValue}
+                            {gameState === 'playing' && <span className="animate-pulse ml-1 w-1 h-8 bg-gray-400 inline-block"></span>}
+                        </div>
+                        </div>
+
+                        {gameState === 'feedback' && (
+                        <div className={`absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 px-6 py-3 rounded-xl shadow-xl z-10 font-bold text-xl text-white animate-bounce whitespace-nowrap ${history[history.length-1]?.isCorrect ? 'bg-green-400' : 'bg-red-400'}`}>
+                            {feedbackMsg}
+                        </div>
+                        )}
+
+                        <div className="w-full grid grid-cols-3 gap-3">
+                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(num => (
+                            <button
+                            key={num}
+                            disabled={gameState !== 'playing'}
+                            onClick={() => handleKeypadClick(num.toString())}
+                            className="bg-white border-2 border-gray-200 text-gray-600 text-3xl font-bold py-4 rounded-xl shadow-sm active:bg-gray-100 active:scale-95 transition"
+                            >
+                            {num}
+                            </button>
+                        ))}
+                        <button
+                            disabled={gameState !== 'playing'}
+                            onClick={handleBackspace}
+                            className="bg-red-50 border-2 border-red-100 text-red-400 font-bold py-4 rounded-xl shadow-sm active:bg-red-100 active:scale-95 transition flex items-center justify-center text-lg"
+                        >
+                            刪除
+                        </button>
+                        <button
+                            disabled={gameState !== 'playing'}
+                            onClick={() => handleKeypadClick('0')}
+                            className="bg-white border-2 border-gray-200 text-gray-600 text-3xl font-bold py-4 rounded-xl shadow-sm active:bg-gray-100 active:scale-95 transition"
+                        >
+                            0
+                        </button>
+                        <button
+                            disabled={gameState !== 'playing'}
+                            onClick={handleSubmit}
+                            className="bg-green-400 text-white text-xl font-bold py-4 rounded-xl shadow-md active:bg-green-500 active:scale-95 transition flex items-center justify-center gap-1"
+                        >
+                            下一題
+                        </button>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+                );
+            }
+
+            // FINISHED SCREEN
+            if (gameState === 'finished') {
+                const wrongAnswers = history.filter(h => !h.isCorrect);
+                const totalCount = questions.length;
+                const isPerfect = score === totalCount;
+
+                return (
+                <div className="min-h-screen bg-yellow-50 flex items-center justify-center p-4">
+                    <div className="bg-white max-w-md w-full rounded-3xl shadow-2xl overflow-hidden border-4 border-yellow-300 h-[85vh] flex flex-col">
+                    <div className="bg-yellow-300 p-6 text-center shrink-0">
+                        <div className="inline-block p-3 bg-white rounded-full mb-2 shadow-lg">
+                        <IconTrophy className={`w-12 h-12 ${isPerfect ? 'text-yellow-500 fill-yellow-500' : 'text-gray-400 fill-gray-200'}`} />
+                        </div>
+                        <h2 className="text-2xl font-bold text-yellow-900">
+                        {isPerfect ? '太完美了！滿分！' : '完成挑戰！'}
+                        </h2>
+                        <div className="mt-2 text-yellow-800 font-medium">
+                        得分：<span className="text-4xl font-black">{score}</span> / {totalCount}
+                        </div>
+                    </div>
+
+                    <div className="p-6 overflow-y-auto grow">
+                        {wrongAnswers.length === 0 ? (
+                        <div className="text-center py-8">
+                            <div className="text-6xl mb-4">🌟</div>
+                            <p className="text-xl text-gray-600 font-bold">你全部都答對了！</p>
+                            <p className="text-gray-400 mt-2">真是太厲害了～</p>
+                        </div>
+                        ) : (
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-700 mb-3 flex items-center gap-2">
+                            <IconRotateCcw className="w-5 h-5" />
+                            複習一下答錯的題目：
+                            </h3>
+                            <div className="space-y-3">
+                            {wrongAnswers.map((item, idx) => (
+                                <div key={idx} className="bg-red-50 p-3 rounded-xl flex items-center justify-between border border-red-100">
+                                <div className="text-lg font-bold text-gray-700">
+                                    {item.num1} × {item.num2} = ?
+                                </div>
+                                <div className="text-right">
+                                    <div className="text-xs text-red-400 line-through decoration-2">你的答案: {item.userAnswer}</div>
+                                    <div className="text-green-600 font-bold bg-green-100 px-2 py-0.5 rounded-md mt-1">正解: {item.correctAnswer}</div>
+                                </div>
+                                </div>
+                            ))}
+                            </div>
+                        </div>
+                        )}
+                    </div>
+
+                    <div className="p-4 border-t border-gray-100 bg-gray-50 shrink-0 grid grid-cols-2 gap-3">
+                        <button 
+                        onClick={() => setGameState('menu')}
+                        className="py-3 bg-white border-2 border-gray-200 text-gray-600 font-bold rounded-xl hover:bg-gray-50 flex items-center justify-center gap-2"
+                        >
+                        <IconHome className="w-5 h-5" />
+                        回首頁
+                        </button>
+                        <button 
+                        onClick={() => startGame(gameMode)}
+                        className="py-3 bg-blue-500 text-white font-bold rounded-xl hover:bg-blue-600 shadow-lg flex items-center justify-center gap-2"
+                        >
+                        <IconRotateCcw className="w-5 h-5" />
+                        再玩一次
+                        </button>
+                    </div>
+                    </div>
+                </div>
+                );
+            }
+
+            return null;
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MultiplicationGame />);
+    </script>
+</body>
+</html>
